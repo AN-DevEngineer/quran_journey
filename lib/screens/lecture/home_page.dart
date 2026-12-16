@@ -3,8 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:quran_journey/models/surah.dart';
+import 'package:quran_journey/models/verse.dart';
 import 'package:quran_journey/providers/challenge_provider.dart';
 import 'package:quran_journey/providers/chars_progress_provider.dart';
+import 'package:quran_journey/providers/daily_verse_provider.dart';
 import 'package:quran_journey/providers/progress_provider.dart';
 import 'package:quran_journey/providers/quran_provider.dart';
 import 'package:quran_journey/providers/suggestions_provider.dart';
@@ -18,6 +20,7 @@ class HomePage extends ConsumerWidget {
     final quranAsync = ref.watch(quranProvider);
     final progressAsync = ref.watch(progressProvider);
     final challenge = ref.watch(challengeProvider);
+    final dailyVerseData = ref.watch(dailyVerseProvider);
     final lastRead = progressAsync.value?.lastReadPosition;
 
     final streak = progressAsync.value?.currentStreak ?? 0;
@@ -124,6 +127,16 @@ class HomePage extends ConsumerWidget {
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(24, 14, 24, 0),
                     child: const _SuggestionsSection(),
+                  ),
+                ),
+              if (dailyVerseData != null)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 14, 24, 0),
+                    child: _DailyVerseCard(
+                      verse: dailyVerseData.verse,
+                      surahName: dailyVerseData.surah.name,
+                    ),
                   ),
                 ),
             ],
@@ -616,5 +629,82 @@ class _SuggestionsSection extends ConsumerWidget {
       final surah = surahs.firstWhere((s) => s.surah == surahNumber);
       context.push('/lecture/surah', extra: {'surah': surah});
     }
+  }
+}
+
+class _DailyVerseCard extends StatelessWidget {
+  final Verse verse;
+  final String surahName;
+  const _DailyVerseCard({required this.verse, required this.surahName});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(22),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1A2E42),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: const Color(0xFFD4A84B).withValues(alpha: 0.2),
+          width: 1,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: const Color(0xFFD4A84B).withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: const Color(0xFFD4A84B).withValues(alpha: 0.35),
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.auto_awesome,
+                  color: Color(0xFFD4A84B),
+                  size: 13,
+                ),
+                const SizedBox(width: 5),
+                Text(
+                  'Verset du jour',
+                  style: TextStyle(fontFamily: 'Nunito',
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFFD4A84B),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            verse.text,
+            textAlign: TextAlign.justify,
+            textDirection: TextDirection.rtl,
+            style: TextStyle(fontFamily: 'Amiri',
+              fontSize: 20,
+              height: 1.9,
+              color: const Color(0xFFE8DCC8),
+            ),
+          ),
+          const SizedBox(height: 14),
+          const Divider(color: Color(0xFF243D56), height: 1),
+          const SizedBox(height: 10),
+          Text(
+            'Sourate $surahName — Verset ${verse.verse}',
+            style: TextStyle(fontFamily: 'Nunito',
+              fontSize: 12,
+              fontStyle: FontStyle.italic,
+              color: const Color(0xFF8A9BAD),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
