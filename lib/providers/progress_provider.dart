@@ -5,6 +5,8 @@ import 'package:quran_journey/database/repositories/aggregate_repository.dart';
 import 'package:quran_journey/database/repositories/app_state_repository.dart';
 import 'package:quran_journey/database/repositories/challenge_block_repository.dart';
 import 'package:quran_journey/database/repositories/challenge_verse_read_repository.dart';
+import 'package:quran_journey/database/repositories/goal_repository.dart';
+import 'package:quran_journey/database/repositories/goal_verse_read_repository.dart';
 import 'package:quran_journey/models/daily_aggregate.dart';
 
 // ── State ─────────────────────────────────────────────────────────────────
@@ -57,6 +59,8 @@ class ProgressNotifier extends AsyncNotifier<ProgressState> {
   late final ReadingLogRepository _readingLogRepo;
   late final ChallengeBlockRepository _blockRepo;
   late final ChallengeVerseReadRepository _verseReadRepo;
+  final GoalVerseReadRepository _goalReadRepo = GoalVerseReadRepository();
+  final GoalRepository _goalRepo = GoalRepository();
 
   @override
   Future<ProgressState> build() async {
@@ -307,6 +311,79 @@ class ProgressNotifier extends AsyncNotifier<ProgressState> {
     state = AsyncData(await _load());
   }
 
+  // ── Toggle verset en mode objectif ────────────────────────────────────
+  /// Coche/décoche un verset dans le cadre de l'extrait d'un objectif.
+  /// Même mécanique que toggleInChallenge :
+  /// - met à jour verse_progress (stats, comme un toggle normal) ;
+  /// - met à jour reading_log (un verset compte une fois par jour, quel que
+  ///   soit le chemin : lecture libre, challenge, suggestion ou objectif) ;
+  /// - met à jour goal_verse_reads (mémoire propre de l'objectif).
+  /// Décocher retire le verset de la mémoire de l'objectif mais, comme
+  /// partout dans l'app, jamais du journal de lecture.
+  Future<bool> toggleInGoal(int goalId, int surah, int verse) async {
+    final current = await _verseRepo.isVerseRead(surah, verse);
+    final newValue = !current;
+
+    // 1. verse_progress + verse_events
+    await _verseRepo.setVerseRead(surah, verse, newValue);
+    await _verseRepo.insertEvent(
+      surah: surah,
+      verse: verse,
+      read: newValue,
+      source: 'goal',
+    );
+
+    final today = _today();
+
+    if (newValue) {
+      // 2. Streak + reading_log + dernière position
+      await _updateStreak(today);
+      await _readingLogRepo.recordRead(today, surah, verse, 'goal');
+      await _stateRepo.setInt('last_read_surah', surah);
+      await _stateRepo.setInt('last_read_verse', verse);
+
+      // 3. Mémoire de l'objectif : insérer
+      await _goalReadRepo.insertRead(goalId, surah, verse, today);
+    } else {
+      // 3. Mémoire de l'objectif : supprimer
+      await _goalReadRepo.deleteRead(goalId, surah, verse);
+    }
+
+    // 4. Compteurs pour WorkManager
+    final versesCount = await _readingLogRepo.getReadCountForDate(today);
+    await _stateRepo.setInt('day_$today', versesCount);
+    await _stateRepo.setInt('verses_$today', versesCount);
+
+    state = AsyncData(await _load());
+
+    return newValue;
+  }
+
+  // ── Cocher plusieurs versets en une fois (mode objectif) ──────────────
+  Future<void> markVersesAsReadInGoal(
+      int goalId, int surah, List<int> verses) async {
+    if (verses.isEmpty) return;
+    final today = _today();
+    for (final verse in verses) {
+      await _verseRepo.setVerseRead(surah, verse, true);
+      await _verseRepo.insertEvent(
+        surah: surah,
+        verse: verse,
+        read: true,
+        source: 'goal',
+      );
+      await _readingLogRepo.recordRead(today, surah, verse, 'goal');
+      await _goalReadRepo.insertRead(goalId, surah, verse, today);
+    }
+    await _updateStreak(today);
+    await _stateRepo.setInt('last_read_surah', surah);
+    await _stateRepo.setInt('last_read_verse', verses.last);
+    final versesCount = await _readingLogRepo.getReadCountForDate(today);
+    await _stateRepo.setInt('day_$today', versesCount);
+    await _stateRepo.setInt('verses_$today', versesCount);
+    state = AsyncData(await _load());
+  }
+
   // ── Reset complet ─────────────────────────────────────────────────────
   Future<void> resetAll() async {
     await _verseRepo.resetAllProgress();
@@ -316,6 +393,8 @@ class ProgressNotifier extends AsyncNotifier<ProgressState> {
     // Reset du domaine challenge
     await _blockRepo.resetAll();
     await _verseReadRepo.resetAll();
+    // Reset du domaine objectifs
+    await _goalRepo.resetAll();
     state = AsyncData(await _load());
   }
 
