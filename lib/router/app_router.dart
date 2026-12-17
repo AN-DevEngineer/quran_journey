@@ -12,6 +12,7 @@ import 'package:quran_journey/screens/lecture/read_page.dart';
 import 'package:quran_journey/screens/lecture/surah_list_page.dart';
 import 'package:quran_journey/screens/lecture/surah_read_page.dart';
 import 'package:quran_journey/screens/challenge/challenge_page.dart';
+import 'package:quran_journey/screens/goal/goal_page.dart';
 import 'package:quran_journey/screens/stats/stats_page.dart';
 import 'package:quran_journey/screens/about/about_page.dart';
 import 'package:quran_journey/screens/main_shell.dart';
@@ -69,6 +70,9 @@ final GoRouter appRouter = GoRouter(
             name: 'challenge_order',
             builder: (context, state) => const SurahOrderPage(),
           ),
+        ]),
+        StatefulShellBranch(routes: [
+          GoRoute(path: '/goal', name: 'goal', builder: (context, state) => const GoalPage()),
         ]),
         StatefulShellBranch(routes: [
           GoRoute(path: '/stats', name: 'stats', builder: (context, state) => const StatsPage()),

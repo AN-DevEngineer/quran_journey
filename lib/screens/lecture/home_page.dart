@@ -10,6 +10,7 @@ import 'package:quran_journey/providers/daily_verse_provider.dart';
 import 'package:quran_journey/providers/progress_provider.dart';
 import 'package:quran_journey/providers/quran_provider.dart';
 import 'package:quran_journey/providers/suggestions_provider.dart';
+import 'package:quran_journey/widgets/goal_home_card.dart';
 import 'package:quran_journey/widgets/suggestion_card.dart';
 
 class HomePage extends ConsumerWidget {
@@ -90,6 +91,7 @@ class HomePage extends ConsumerWidget {
                   ),
                 ),
               ),
+              const SliverToBoxAdapter(child: GoalHomeCard()),
               if (lastReadSurah != null && lastReadVerseNumber != null)
                 SliverToBoxAdapter(
                   child: Padding(

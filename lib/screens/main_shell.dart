@@ -9,8 +9,9 @@ class MainShell extends StatelessWidget {
     final loc = GoRouterState.of(context).uri.toString();
     if (loc.startsWith('/lecture')) return 0;
     if (loc.startsWith('/challenges')) return 1;
-    if (loc.startsWith('/stats')) return 2;
-    if (loc.startsWith('/about')) return 3;
+    if (loc.startsWith('/goal')) return 2;
+    if (loc.startsWith('/stats')) return 3;
+    if (loc.startsWith('/about')) return 4;
     return 0;
   }
 
@@ -18,8 +19,9 @@ class MainShell extends StatelessWidget {
     switch (index) {
       case 0: context.go('/lecture'); break;
       case 1: context.go('/challenges'); break;
-      case 2: context.go('/stats'); break;
-      case 3: context.go('/about'); break;
+      case 2: context.go('/goal'); break;
+      case 3: context.go('/stats'); break;
+      case 4: context.go('/about'); break;
     }
   }
 
@@ -56,6 +58,7 @@ class MainShell extends StatelessWidget {
           items: const [
             BottomNavigationBarItem(icon: Icon(Icons.menu_book_outlined), activeIcon: Icon(Icons.menu_book_rounded), label: 'Lecture'),
             BottomNavigationBarItem(icon: Icon(Icons.local_fire_department_outlined), activeIcon: Icon(Icons.local_fire_department_rounded), label: 'Challenges'),
+            BottomNavigationBarItem(icon: Icon(Icons.flag_outlined), activeIcon: Icon(Icons.flag_rounded), label: 'Objectif'),
             BottomNavigationBarItem(icon: Icon(Icons.bar_chart_outlined), activeIcon: Icon(Icons.bar_chart_rounded), label: 'Stats'),
             BottomNavigationBarItem(icon: Icon(Icons.info_outline_rounded), activeIcon: Icon(Icons.info_rounded), label: 'À propos'),
           ],
