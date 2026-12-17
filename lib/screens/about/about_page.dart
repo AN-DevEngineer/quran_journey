@@ -75,7 +75,10 @@ class AboutPage extends StatelessWidget {
                     'motiver et accompagner la lecture du Coran au quotidien. '
                     'Elle a été construite avec une intention simple : rendre la '
                     'progression visible et honnête, en rendant la triche '
-                    'difficile grâce à une lecture verset par verset.',
+                    'difficile grâce à une lecture verset par verset. '
+                    'Vous pouvez aussi vous fixer des objectifs de lecture sur '
+                    'plusieurs jours : l\'application vous propose chaque jour '
+                    'la part à lire.',
                     style: TextStyle(fontFamily: 'Nunito',
                       fontSize: 13, color: const Color(0xFFE8DCC8),
                       height: 1.7),
@@ -97,12 +100,28 @@ class AboutPage extends StatelessWidget {
                     text: 'Navigation par Sourate, Juz et Hizb'),
                   _Feature(icon: Icons.bookmark_rounded,
                     text: 'Signet automatique — reprendre là où vous vous êtes arrêté'),
+                  _Feature(icon: Icons.flag_rounded,
+                    text: 'Objectifs de lecture — choisissez des juz (consécutifs '
+                        'ou non) et une durée de 1 à 31 jours'),
+                  _Feature(icon: Icons.speed_rounded,
+                    text: 'Un extrait chaque jour, calculé pour tenir l\'objectif '
+                        'sans jamais couper un verset, avec le suivi du rythme '
+                        '(en avance, dans le rythme, en retard)'),
                   _Feature(icon: Icons.local_fire_department_rounded,
                     text: 'Challenges quotidiens calibrés sur votre lecture'),
+                  _Feature(icon: Icons.lightbulb_outline_rounded,
+                    text: 'Suggestions de sourates selon le moment de la journée '
+                        'et de la semaine (Al-Kahf le vendredi, Ya-Sin le matin…)'),
+                  _Feature(icon: Icons.wb_sunny_rounded,
+                    text: 'Verset du jour sur l\'accueil'),
+                  _Feature(icon: Icons.verified_rounded,
+                    text: 'Un verset compte une seule fois par jour, quelle que '
+                        'soit la façon de le lire (lecture libre, challenge, '
+                        'suggestion ou objectif)'),
                   _Feature(icon: Icons.bar_chart_rounded,
                     text: 'Statistiques détaillées et streak journalier'),
                   _Feature(icon: Icons.notifications_rounded,
-                    text: 'Rappels de lecture et suggestions de sourates'),
+                    text: 'Rappels de lecture pour garder la constance'),
                   _Feature(icon: Icons.text_fields_rounded,
                     text: 'Taille de police ajustable pour le texte arabe'),
                   _Feature(icon: Icons.auto_awesome_rounded,

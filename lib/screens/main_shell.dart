@@ -29,7 +29,7 @@ class MainShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final currentIndex = _locationToIndex(context);
     final loc = GoRouterState.of(context).uri.path;
-    final hideBar = loc.startsWith('/lecture/') || loc.startsWith('/challenges/order');
+    final hideBar = loc.startsWith('/lecture/') || loc.startsWith('/challenges/order') || loc.startsWith('/goal/read');
 
     return Scaffold(
       backgroundColor: const Color(0xFF0D1B2A),

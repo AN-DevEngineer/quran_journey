@@ -48,6 +48,9 @@ class _FakeGoal extends GoalNotifier {
   Future<void> abandonGoal() async {
     abandoned = true;
   }
+
+  @override
+  Future<bool> extendTodayExtract() async => true;
 }
 
 Surah _surah(int number) => Surah.fromJson({
@@ -217,6 +220,7 @@ void main() {
       expect(find.text('Extrait du jour'), findsOneWidget);
       expect(find.text('S1 1 → 3'), findsOneWidget);
       expect(find.text('0 / 3 versets lus'), findsOneWidget);
+      expect(find.text('Lire l\'extrait'), findsOneWidget);
 
       // Le formulaire de création n'est pas affiché.
       expect(find.text('Nouvel objectif'), findsNothing);
@@ -229,6 +233,8 @@ void main() {
 
       expect(find.text('Extrait du jour terminé'), findsOneWidget);
       expect(find.text('3 versets lus'), findsOneWidget);
+      expect(find.text('Lire la suite'), findsOneWidget);
+      expect(find.text('Lire l\'extrait'), findsNothing);
       expect(find.text('33 %'), findsOneWidget);
       expect(find.text('En avance'), findsOneWidget);
     });

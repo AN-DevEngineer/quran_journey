@@ -22,6 +22,13 @@ class VerseCard extends ConsumerStatefulWidget {
   /// Si null, on retombe sur verse.read.
   final bool? readInChallenge;
 
+  /// Si non null, on est en mode objectif et ce paramètre identifie l'objectif.
+  final int? goalId;
+
+  /// État du verset dans la mémoire de l'objectif (uniquement si goalId != null).
+  /// Si null, on retombe sur verse.read.
+  final bool? readInGoal;
+
   const VerseCard({
     super.key,
     required this.verse,
@@ -35,6 +42,8 @@ class VerseCard extends ConsumerStatefulWidget {
     this.forceRead = false,
     this.blockId,
     this.readInChallenge,
+    this.goalId,
+    this.readInGoal,
   });
 
   @override
@@ -65,7 +74,17 @@ class _VerseCardState extends ConsumerState<VerseCard>
 
     _ctrl.forward().then((_) => _ctrl.reverse());
 
-    if (widget.blockId != null) {
+    if (widget.goalId != null) {
+      // Mode objectif : on utilise toggleInGoal
+      final newValue = await ref.read(progressProvider.notifier).toggleInGoal(
+            widget.goalId!,
+            widget.surahNumber,
+            widget.verse.verse,
+          );
+      ref.read(quranProvider.notifier).updateVerse(
+        widget.surahNumber, widget.verse.verse, newValue,
+      );
+    } else if (widget.blockId != null) {
       // Mode challenge : on utilise toggleInChallenge
       final newValue = await ref.read(progressProvider.notifier).toggleInChallenge(
             widget.blockId!,
@@ -99,9 +118,11 @@ class _VerseCardState extends ConsumerState<VerseCard>
     // Sinon, on utilise verse.read (ou forceRead pour la Basmala).
     final bool isRead = widget.forceRead
       ? true
-      : (widget.blockId != null && widget.readInChallenge != null
-          ? widget.readInChallenge!
-          : widget.verse.read);
+      : (widget.goalId != null && widget.readInGoal != null
+          ? widget.readInGoal!
+          : (widget.blockId != null && widget.readInChallenge != null
+              ? widget.readInChallenge!
+              : widget.verse.read));
 
     return ScaleTransition(
       scale: _scale,

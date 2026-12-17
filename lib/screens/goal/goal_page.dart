@@ -5,9 +5,10 @@
 //  - avec un objectif en cours : avancement, extrait du jour, abandon ;
 //  - dans les deux cas : l'historique des objectifs passés.
 //
-// La lecture de l'extrait (bouton « Lire ») arrive à l'étape suivante.
+// La lecture de l'extrait se fait dans goal_read_page.dart.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:quran_journey/models/goal.dart';
 import 'package:quran_journey/models/juz.dart';
@@ -63,6 +64,7 @@ class GoalPage extends ConsumerWidget {
         state: goalState,
         surahs: surahs,
         onAbandon: () => ref.read(goalProvider.notifier).abandonGoal(),
+        onMore: () => ref.read(goalProvider.notifier).extendTodayExtract(),
       );
     } else {
       body = _CreateView(
@@ -419,11 +421,20 @@ class _ActiveView extends StatelessWidget {
   final List<Surah> surahs;
   final Future<void> Function() onAbandon;
 
+  /// « Lire la suite » : prolonge l'extrait ; retourne false si rien de plus.
+  final Future<bool> Function() onMore;
+
   const _ActiveView({
     required this.state,
     required this.surahs,
     required this.onAbandon,
+    required this.onMore,
   });
+
+  Future<void> _readMore(BuildContext context) async {
+    final extended = await onMore();
+    if (extended && context.mounted) context.go('/goal/read');
+  }
 
   Future<void> _confirmAbandon(BuildContext context) async {
     final confirmed = await showDialog<bool>(
@@ -627,6 +638,41 @@ class _ActiveView extends StatelessWidget {
                         : '$extractRead / ${extract.length} versets lus',
                     style: const TextStyle(
                         fontFamily: 'Nunito', fontSize: 12, color: _muted),
+                  ),
+                  const SizedBox(height: 14),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      key: ValueKey(extractDone ? 'goal-more' : 'goal-read'),
+                      onPressed: extractDone
+                          ? () => _readMore(context)
+                          : () => context.go('/goal/read'),
+                      icon: Icon(
+                        extractDone
+                            ? Icons.add_rounded
+                            : Icons.menu_book_rounded,
+                        size: 18,
+                      ),
+                      label: Text(
+                        extractDone
+                            ? 'Lire la suite'
+                            : (extractRead > 0
+                                ? 'Reprendre l\'extrait'
+                                : 'Lire l\'extrait'),
+                        style: const TextStyle(
+                            fontFamily: 'Nunito',
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: extractDone ? _green : _gold,
+                        foregroundColor: _night,
+                        padding: const EdgeInsets.symmetric(vertical: 13),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12)),
+                        elevation: 0,
+                      ),
+                    ),
                   ),
                 ],
               ),

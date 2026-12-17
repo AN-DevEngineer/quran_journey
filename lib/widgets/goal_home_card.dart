@@ -44,7 +44,12 @@ class GoalHomeCard extends ConsumerWidget {
       padding: const EdgeInsets.fromLTRB(24, 14, 24, 0),
       child: InkWell(
         borderRadius: BorderRadius.circular(18),
-        onTap: () => context.push('/goal'),
+        // Extrait à lire : on y va directement. Sinon : l'onglet Objectif.
+        onTap: () => context.push(
+          goalState.hasActiveGoal && !goalState.isExtractDone
+              ? '/goal/read'
+              : '/goal',
+        ),
         child: card,
       ),
     );
