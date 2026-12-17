@@ -1,6 +1,10 @@
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:quran_journey/database/repositories/app_state_repository.dart';
+import 'package:quran_journey/database/repositories/goal_repository.dart';
+import 'package:quran_journey/database/repositories/goal_verse_read_repository.dart';
 import 'package:quran_journey/utils/challenge_service.dart';
+import 'package:quran_journey/utils/goal_notification_planner.dart';
+import 'package:quran_journey/utils/goal_planner.dart';
 import 'package:workmanager/workmanager.dart';
 
 @pragma('vm:entry-point')
@@ -195,6 +199,40 @@ void workmanagerCallback() {
         );
       }
     }
+
+    // ─── Objectif : rappel du matin (dès 7h) et de fin d'après-midi (dès 17h) ──
+    // Le worker ne charge pas le Coran : il lit la base et app_state. L'app y
+    // laisse « où reprendre » (goal_resume_label) et la date du jour où
+    // l'extrait a été terminé (goal_extract_done_date).
+    // Un souci côté objectifs ne doit jamais empêcher les autres rappels.
+    try {
+      final goal = await GoalRepository().getActiveGoal();
+      if (goal != null) {
+        final decision = GoalNotificationPlanner.decide(
+          now: DateTime.now(),
+          daysLeft: GoalPlanner.daysLeft(today, goal.endDate),
+          resumeLabel: await appState.get('goal_resume_label'),
+          extractDoneToday:
+              await appState.get('goal_extract_done_date') == today,
+          goalReadsToday:
+              await GoalVerseReadRepository().countReadOnDate(goal.id!, today),
+          morningSent: await appState
+                  .get('${GoalNotificationPlanner.morningKey}_sent_$today') !=
+              null,
+          eveningSent: await appState
+                  .get('${GoalNotificationPlanner.eveningKey}_sent_$today') !=
+              null,
+        );
+        if (decision != null && await shouldSend(decision.sentKey)) {
+          await notif.show(
+            id: decision.id,
+            title: decision.title,
+            body: decision.body,
+            notificationDetails: details,
+          );
+        }
+      }
+    } catch (_) {}
 
     return Future.value(true);
   });

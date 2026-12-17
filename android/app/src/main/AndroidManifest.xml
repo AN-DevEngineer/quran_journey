@@ -1,16 +1,28 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Notifications (obligatoire depuis Android 13) -->
+    <!-- Autoriser l'app à envoyer des notifications.
+         Obligatoire depuis Android 13. Déclenche la popup
+         "Autoriser les notifications ?" au premier lancement. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
 
-    <!-- Replanifier les notifs après un redémarrage du téléphone -->
+    <!-- Permettre à l'app de se relancer au démarrage du téléphone
+         pour replanifier les notifs après un redémarrage.
+         Sans ça, toutes les notifs sont perdues à chaque reboot. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
 
-    <!-- Alarme exacte (déclenche l'écran "Alarmes et rappels" à activer manuellement) -->
+    <!-- Planifier des notifs à une heure exacte.
+         Sans ça, Android peut décaler les notifs de plusieurs heures
+         pour économiser la batterie.
+         Déclenche l'écran "Alarmes et rappels" à activer manuellement
+         sur Android 14+. -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
 
+    <!-- NOTE : ne pas ajouter USE_EXACT_ALARM. Elle est auto-accordée
+         mais réservée par Google Play aux apps d'alarme/agenda. Pour une
+         app de rappels, SCHEDULE_EXACT_ALARM est la voie conforme. -->
+
     <application
-        android:label="quran_journey"
+        android:label="Quran Journey"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
@@ -22,6 +34,8 @@
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
             android:hardwareAccelerated="true"
             android:windowSoftInputMode="adjustResize">
+            <!-- Thème appliqué dès le démarrage du processus Android,
+                 visible pendant l'initialisation du Flutter UI. -->
             <meta-data
                 android:name="io.flutter.embedding.android.NormalTheme"
                 android:resource="@style/NormalTheme" />
@@ -31,16 +45,23 @@
             </intent-filter>
         </activity>
 
+        <!-- Ne pas supprimer : utilisé par le Flutter tool pour générer
+             GeneratedPluginRegistrant.java. -->
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
 
-        <!-- flutter_local_notifications : affiche les notifs planifiées -->
+        <!-- flutter_local_notifications : reçoit le signal d'Android
+             quand l'heure d'une notif planifiée arrive et l'affiche.
+             Sans ce receiver, aucune notif planifiée ne s'affiche. -->
         <receiver
             android:exported="false"
             android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"/>
 
-        <!-- flutter_local_notifications : replanifie les notifs au reboot -->
+        <!-- flutter_local_notifications : se réveille au redémarrage
+             pour replanifier automatiquement toutes les notifs.
+             BOOT_COMPLETED = redémarrage normal.
+             MY_PACKAGE_REPLACED = mise à jour de l'app. -->
         <receiver
             android:exported="false"
             android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
@@ -50,13 +71,18 @@
             </intent-filter>
         </receiver>
 
-        <!-- WorkManager : exécute le callback Dart en arrière-plan -->
+        <!-- WorkManager : exécute le callback Dart en arrière-plan.
+             Sans ce service, WorkManager ne peut pas démarrer. -->
         <service
             android:name="be.tramckrijte.workmanager.BackgroundWorker"
             android:exported="false"/>
 
     </application>
 
+    <!-- Requis pour interroger les activités qui traitent du texte
+         (menu contextuel "Traduire", "Rechercher", etc.).
+         Voir : https://developer.android.com/training/package-visibility
+         Utilisé par le Flutter engine dans ProcessTextPlugin. -->
     <queries>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>

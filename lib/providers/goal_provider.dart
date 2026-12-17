@@ -10,11 +10,15 @@
 // écrire la base, et brancher le tout.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:quran_journey/database/repositories/app_state_repository.dart';
 import 'package:quran_journey/database/repositories/goal_repository.dart';
 import 'package:quran_journey/database/repositories/goal_verse_read_repository.dart';
 import 'package:quran_journey/models/goal.dart';
+import 'package:quran_journey/models/surah.dart';
 import 'package:quran_journey/providers/progress_provider.dart';
 import 'package:quran_journey/providers/quran_provider.dart';
+import 'package:quran_journey/utils/goal_format.dart';
+import 'package:quran_journey/utils/goal_notification_planner.dart';
 import 'package:quran_journey/utils/goal_planner.dart';
 
 // ── State ─────────────────────────────────────────────────────────────────
@@ -62,6 +66,7 @@ final goalProvider =
 class GoalNotifier extends AsyncNotifier<GoalState> {
   final GoalRepository _goalRepo = GoalRepository();
   final GoalVerseReadRepository _readRepo = GoalVerseReadRepository();
+  final AppStateRepository _stateRepo = AppStateRepository();
 
   @override
   Future<GoalState> build() async {
@@ -77,6 +82,7 @@ class GoalNotifier extends AsyncNotifier<GoalState> {
     final today = _today();
     final goal = await _goalRepo.getActiveGoal();
     if (goal == null) {
+      await _stateRepo.remove(_resumeLabelKey);
       return GoalState(history: await _goalRepo.getHistory());
     }
 
@@ -117,6 +123,14 @@ class GoalNotifier extends AsyncNotifier<GoalState> {
       today: today,
     );
 
+    await _updateNotificationData(
+      surahs: surahs,
+      sequence: sequence,
+      readKeys: readKeys,
+      extract: extract,
+      today: today,
+    );
+
     return GoalState(
       goal: goal,
       sequence: sequence,
@@ -125,6 +139,33 @@ class GoalNotifier extends AsyncNotifier<GoalState> {
       extract: extract,
       history: await _goalRepo.getHistory(),
     );
+  }
+
+  // Clés d'app_state lues par le worker des notifications (le worker ne charge
+  // pas le Coran : on lui laisse ici de quoi composer ses rappels).
+  static const _resumeLabelKey = 'goal_resume_label';
+  static const _extractDoneKey = 'goal_extract_done_date';
+
+  /// Enregistre « où reprendre » (premier verset non lu, ex. « An-Nur 1 ») et,
+  /// quand l'extrait du jour est terminé, la date du jour.
+  Future<void> _updateNotificationData({
+    required List<Surah> surahs,
+    required List<GoalVerse> sequence,
+    required Set<String> readKeys,
+    required GoalExtract extract,
+    required String today,
+  }) async {
+    final next = sequence.indexWhere((v) => !readKeys.contains(v.key));
+    if (next != -1) {
+      final names = {for (final s in surahs) s.surah: s.name};
+      await _stateRepo.set(
+        _resumeLabelKey,
+        GoalFormat.extractLabel(GoalExtract([sequence[next]]), names),
+      );
+    }
+    if (!extract.isEmpty && extract.isReadIn(readKeys)) {
+      await _stateRepo.set(_extractDoneKey, today);
+    }
   }
 
   /// L'extrait du jour : relu en base s'il existe déjà (il reste figé toute la
@@ -197,6 +238,13 @@ class GoalNotifier extends AsyncNotifier<GoalState> {
       endDate: GoalPlanner.endDateFor(today, days),
     );
     final id = await _goalRepo.insertGoal(goal);
+
+    // Objectif créé en cours de journée, après l'heure du rappel du matin :
+    // inutile de le rappeler dans les minutes qui suivent, tu viens de le voir.
+    if (DateTime.now().hour >= GoalNotificationPlanner.morningHour) {
+      await _stateRepo.set(
+          '${GoalNotificationPlanner.morningKey}_sent_$today', '1');
+    }
 
     ref.invalidateSelf();
     await future;

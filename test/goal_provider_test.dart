@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:quran_journey/database/repositories/app_state_repository.dart';
 import 'package:quran_journey/database/repositories/goal_repository.dart';
 import 'package:quran_journey/database/repositories/goal_verse_read_repository.dart';
 import 'package:quran_journey/database/repositories/reading_log_repository.dart';
@@ -257,6 +258,46 @@ void main() {
     expect(s.hasActiveGoal, isFalse);
     expect(s.history.first.id, goal.id);
     expect(s.history.first.status, GoalStatus.abandoned);
+  });
+
+  test('l\'app laisse au worker où reprendre et si l\'extrait est terminé',
+      () async {
+    final c = await makeContainer();
+    final state = AppStateRepository();
+    final goal = await c
+        .read(goalProvider.notifier)
+        .createGoal(juz: [1, 3], days: 3);
+
+    // Rien de lu : on reprend au tout début de l'objectif.
+    await stateOf(c);
+    expect(await state.get('goal_resume_label'), 'S1 1');
+    expect(await state.get('goal_extract_done_date'), isNull);
+
+    // Extrait du jour lu (S1 1 → 3) : on reprend au verset suivant.
+    await c
+        .read(progressProvider.notifier)
+        .markVersesAsReadInGoal(goal.id!, 1, [1, 2, 3]);
+    await stateOf(c);
+    expect(await state.get('goal_resume_label'), 'S1 4');
+    expect(await state.get('goal_extract_done_date'), _today());
+
+    // Objectif abandonné : plus rien à rappeler.
+    await c.read(goalProvider.notifier).abandonGoal();
+    expect(await state.get('goal_resume_label'), isNull);
+  });
+
+  test('créer un objectif après 7h évite un rappel du matin immédiat',
+      () async {
+    final c = await makeContainer();
+    await c.read(goalProvider.notifier).createGoal(juz: [1], days: 3);
+
+    final marker =
+        await AppStateRepository().get('goal_am_sent_${_today()}');
+    if (DateTime.now().hour >= 7) {
+      expect(marker, isNotNull);
+    } else {
+      expect(marker, isNull);
+    }
   });
 
   test('un objectif dont la date de fin est dépassée expire', () async {
