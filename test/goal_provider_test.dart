@@ -201,8 +201,7 @@ void main() {
     expect(_keys((await stateOf(c)).extract), before);
   });
 
-  test('« Lire la suite » prolonge l\'extrait une fois le premier terminé',
-      () async {
+  test('« Lire la suite » remplace l\'extrait affiché par le suivant', () async {
     final c = await makeContainer();
     final notifier = c.read(goalProvider.notifier);
     final goal = await notifier.createGoal(juz: [1, 3], days: 3);
@@ -218,14 +217,31 @@ void main() {
     // Reste 60 caractères ; demain = 2 jours restants → part de 30 = 3 versets.
     expect(await notifier.extendTodayExtract(), isTrue);
     final s = await stateOf(c);
-    expect(s.extract.length, 6);
-    expect(s.extract.segments, [GoalSegment(1, 1, 4), GoalSegment(2, 1, 2)]);
+
+    // Seul le nouvel extrait est affiché : l'extrait terminé n'en fait plus partie.
+    expect(_keys(s.extract), ['1_4', '2_1', '2_2']);
+    expect(s.extract.segments, [GoalSegment(1, 4, 4), GoalSegment(2, 1, 2)]);
     expect(s.isExtractDone, isFalse);
     expect(
       await GoalRepository().getExtract(goal.id!, _today()),
       const GoalExtractRange(
-          startSurah: 1, startVerse: 1, endSurah: 2, endVerse: 2),
+          startSurah: 1, startVerse: 4, endSurah: 2, endVerse: 2),
     );
+
+    // Les versets de l'extrait terminé restent comptés dans l'objectif.
+    expect(s.readKeys, {'1_1', '1_2', '1_3'});
+    expect(s.progress!.readVerses, 3);
+
+    // On peut enchaîner : terminer ce deuxième extrait puis demander le suivant.
+    await c
+        .read(progressProvider.notifier)
+        .markVersesAsReadInGoal(goal.id!, 1, [4]);
+    await c
+        .read(progressProvider.notifier)
+        .markVersesAsReadInGoal(goal.id!, 2, [1, 2]);
+    expect((await stateOf(c)).isExtractDone, isTrue);
+    expect(await notifier.extendTodayExtract(), isTrue);
+    expect(_keys((await stateOf(c)).extract), ['3_2']);
   });
 
   test('lire tous les versets termine l\'objectif', () async {

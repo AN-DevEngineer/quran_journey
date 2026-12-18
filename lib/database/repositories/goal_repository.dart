@@ -118,18 +118,6 @@ class GoalRepository {
     );
   }
 
-  /// Repousse la fin de l'extrait du jour (« Lire la suite »).
-  Future<void> updateExtractEnd(
-      int goalId, String date, int endSurah, int endVerse) async {
-    final db = await _db.database;
-    await db.update(
-      'goal_extracts',
-      {'end_surah': endSurah, 'end_verse': endVerse},
-      where: 'goal_id = ? AND date = ?',
-      whereArgs: [goalId, date],
-    );
-  }
-
   // ── Remise à zéro ──────────────────────────────────────────────────────
 
   Future<void> resetAll() async {

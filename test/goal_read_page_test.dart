@@ -76,6 +76,11 @@ class _FakeGoal extends GoalNotifier {
     extendCalls++;
     return extendResult;
   }
+
+  /// Simule le passage à l'extrait suivant (ce que fait « Lire la suite »).
+  void replaceState(GoalState next) {
+    state = AsyncData(next);
+  }
 }
 
 Surah _surah(int number, [Map<String, bool> progress = const {}]) =>
@@ -230,6 +235,44 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(fakes.goal.extendCalls, 1);
+  });
+
+  testWidgets('« Lire la suite » : seul le nouvel extrait est affiché',
+      (tester) async {
+    final first = _activeState(read: {'1_1', '1_2', '1_3'});
+    final fakes = await _pump(tester, first);
+
+    // Extrait terminé : ses versets sont là, avec « Lire la suite ».
+    expect(find.text('v1:1'), findsOneWidget);
+    expect(find.text('v1:3'), findsOneWidget);
+    expect(find.text('Lire la suite'), findsOneWidget);
+
+    // L'extrait suivant remplace le premier (S1 4 → S2 2).
+    final more = GoalPlanner.proposeMore(
+      sequence: first.sequence,
+      readKeys: first.readKeys,
+      daysLeft: first.progress!.daysLeft,
+    );
+    fakes.goal.replaceState(GoalState(
+      goal: first.goal,
+      sequence: first.sequence,
+      readKeys: first.readKeys,
+      progress: first.progress,
+      extract: more,
+    ));
+    await tester.pumpAndSettle();
+
+    // Les versets de l'extrait terminé ne sont plus affichés...
+    expect(find.text('v1:1'), findsNothing);
+    expect(find.text('v1:2'), findsNothing);
+    expect(find.text('v1:3'), findsNothing);
+    // ... seuls ceux du nouvel extrait le sont.
+    expect(find.text('v1:4'), findsOneWidget);
+    expect(find.text('v2:1'), findsOneWidget);
+    expect(find.text('v2:2'), findsOneWidget);
+    expect(find.text('S2'), findsOneWidget);
+    expect(find.text('0/3 versets lus'), findsOneWidget);
+    expect(find.text('Extrait du jour terminé, Alhamdulillah !'), findsNothing);
   });
 
   testWidgets('« Lire la suite » prévient quand il n\'y a plus rien à lire',

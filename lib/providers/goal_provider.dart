@@ -266,7 +266,9 @@ class GoalNotifier extends AsyncNotifier<GoalState> {
     await future;
   }
 
-  /// « Lire la suite » : prolonge l'extrait du jour d'une part supplémentaire.
+  /// « Lire la suite » : remplace l'extrait affiché par le suivant (une part de
+  /// la taille d'une journée de demain). Les versets de l'extrait terminé
+  /// restent comptés dans l'objectif mais ne sont plus affichés.
   /// Retourne false si ce n'est pas possible (pas d'objectif, extrait du jour
   /// pas encore terminé, ou plus rien à lire).
   Future<bool> extendTodayExtract() async {
@@ -285,8 +287,16 @@ class GoalNotifier extends AsyncNotifier<GoalState> {
     );
     if (more.isEmpty) return false;
 
-    await _goalRepo.updateExtractEnd(
-        goal.id!, _today(), more.last!.surah, more.last!.verse);
+    await _goalRepo.saveExtract(
+      goal.id!,
+      _today(),
+      GoalExtractRange(
+        startSurah: more.first!.surah,
+        startVerse: more.first!.verse,
+        endSurah: more.last!.surah,
+        endVerse: more.last!.verse,
+      ),
+    );
     ref.invalidateSelf();
     await future;
     return true;

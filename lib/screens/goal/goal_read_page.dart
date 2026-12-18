@@ -53,6 +53,10 @@ class _GoalReadPageState extends ConsumerState<GoalReadPage> {
   bool _preparing = false;
   bool _scrolled = false;
 
+  /// Premier verset de l'extrait affiché : quand il change (« Lire la suite »),
+  /// la page repart du haut sur le nouvel extrait.
+  String? _extractSignature;
+
   @override
   void initState() {
     super.initState();
@@ -291,6 +295,17 @@ class _GoalReadPageState extends ConsumerState<GoalReadPage> {
       }
     }
 
+    final signature = extract.first?.key;
+    if (signature != _extractSignature) {
+      final isFirstDisplay = _extractSignature == null;
+      _extractSignature = signature;
+      if (!isFirstDisplay) {
+        _scrolled = false;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (_scroll.hasClients) _scroll.jumpTo(0);
+        });
+      }
+    }
     _scrollToFirstUnread(firstUnreadOffset);
 
     return Scaffold(

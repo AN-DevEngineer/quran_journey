@@ -184,7 +184,7 @@ void main() {
       expect(history.map((g) => g.id).toList(), [second, first]);
     });
 
-    test('extrait du jour : enregistrer, relire, remplacer, repousser la fin',
+    test('extrait du jour : enregistrer, relire, remplacer',
         () async {
       final id = await repo.insertGoal(sample());
       expect(await repo.getExtract(id, '2026-06-01'), isNull);
@@ -194,14 +194,6 @@ void main() {
       await repo.saveExtract(id, '2026-06-01', range);
       expect(await repo.getExtract(id, '2026-06-01'), range);
       expect(await repo.getExtract(id, '2026-06-02'), isNull);
-
-      // « Lire la suite » : seule la fin bouge.
-      await repo.updateExtractEnd(id, '2026-06-01', 2, 170);
-      expect(
-        await repo.getExtract(id, '2026-06-01'),
-        const GoalExtractRange(
-            startSurah: 2, startVerse: 142, endSurah: 2, endVerse: 170),
-      );
 
       // Enregistrer à nouveau le même jour remplace (pas de doublon).
       const other = GoalExtractRange(
