@@ -76,6 +76,11 @@ class ProgressNotifier extends AsyncNotifier<ProgressState> {
   String _today() => DateTime.now().toIso8601String().substring(0, 10);
 
   Future<ProgressState> _load() async {
+    // D'abord vérifier que le streak est toujours valide (un jour manqué le
+    // remet à zéro), puis le lire : sinon l'ancienne valeur serait affichée
+    // jusqu'à la lecture du premier verset.
+    await checkStreakIntegrity();
+
     final totalRead = await _verseRepo.getTotalRead();
     final streak = await _stateRepo.getInt('streak');
     final record = await _stateRepo.getInt('streak_record');
@@ -94,8 +99,6 @@ class ProgressNotifier extends AsyncNotifier<ProgressState> {
       final date = now.subtract(Duration(days: 6 - i)).toIso8601String().substring(0, 10);
       last7Days.add(DailyAggregate(date: date, versesRead: last7Counts[i]));
     }
-
-    await checkStreakIntegrity();
 
     return ProgressState(
       totalRead: totalRead,
