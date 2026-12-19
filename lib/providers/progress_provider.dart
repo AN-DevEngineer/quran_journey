@@ -118,11 +118,6 @@ class ProgressNotifier extends AsyncNotifier<ProgressState> {
 
   Future<Map<String, bool>> getAllProgressMap() => _verseRepo.getAllProgress();
 
-  Future<int> getDayCount(String dayKey) async {
-    final date = dayKey.replaceFirst('day_', '');
-    return await _readingLogRepo.getReadCountForDate(date);
-  }
-
   // ── Toggle verset (lecture libre) ─────────────────────────────────────
   Future<void> toggle(int surah, int verse, {String source = 'free'}) async {
     final current = await _verseRepo.isVerseRead(surah, verse);
@@ -406,12 +401,4 @@ class ProgressNotifier extends AsyncNotifier<ProgressState> {
     await _goalRepo.resetAll();
     state = AsyncData(await _load());
   }
-
-  // ── Moyenne semaine (pour ChallengeService) ───────────────────────────
-  Future<int> getAverageLastWeek() async {
-    final counts = await _readingLogRepo.getLast7DaysCounts();
-    final total = counts.skip(1).take(6).fold(0, (s, c) => s + c);
-    return (total / 6).round();
-  }
-  
 }

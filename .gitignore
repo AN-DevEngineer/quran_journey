@@ -46,5 +46,7 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Journaux de test et d'exécution
 log_*.txt
 *.zip

@@ -5,21 +5,9 @@
          "Autoriser les notifications ?" au premier lancement. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
 
-    <!-- Permettre à l'app de se relancer au démarrage du téléphone
-         pour replanifier les notifs après un redémarrage.
-         Sans ça, toutes les notifs sont perdues à chaque reboot. -->
+    <!-- WorkManager replanifie sa tâche périodique (les rappels) après un
+         redémarrage du téléphone. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
-
-    <!-- Planifier des notifs à une heure exacte.
-         Sans ça, Android peut décaler les notifs de plusieurs heures
-         pour économiser la batterie.
-         Déclenche l'écran "Alarmes et rappels" à activer manuellement
-         sur Android 14+. -->
-    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
-
-    <!-- NOTE : ne pas ajouter USE_EXACT_ALARM. Elle est auto-accordée
-         mais réservée par Google Play aux apps d'alarme/agenda. Pour une
-         app de rappels, SCHEDULE_EXACT_ALARM est la voie conforme. -->
 
     <application
         android:label="Quran Journey"
@@ -50,26 +38,6 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
-
-        <!-- flutter_local_notifications : reçoit le signal d'Android
-             quand l'heure d'une notif planifiée arrive et l'affiche.
-             Sans ce receiver, aucune notif planifiée ne s'affiche. -->
-        <receiver
-            android:exported="false"
-            android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"/>
-
-        <!-- flutter_local_notifications : se réveille au redémarrage
-             pour replanifier automatiquement toutes les notifs.
-             BOOT_COMPLETED = redémarrage normal.
-             MY_PACKAGE_REPLACED = mise à jour de l'app. -->
-        <receiver
-            android:exported="false"
-            android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
-            <intent-filter>
-                <action android:name="android.intent.action.BOOT_COMPLETED"/>
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
-            </intent-filter>
-        </receiver>
 
         <!-- WorkManager : exécute le callback Dart en arrière-plan.
              Sans ce service, WorkManager ne peut pas démarrer. -->

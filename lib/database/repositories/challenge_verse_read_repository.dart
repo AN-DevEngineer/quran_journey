@@ -54,26 +54,6 @@ class ChallengeVerseReadRepository {
     return rows.isNotEmpty;
   }
 
-  /// Nombre de versets cochés dans un bloc.
-  Future<int> countReadForBlock(int blockId) async {
-    final db = await _db.database;
-    final result = await db.rawQuery(
-      'SELECT COUNT(*) as cnt FROM challenge_verse_reads WHERE block_id = ?',
-      [blockId],
-    );
-    return (result.first['cnt'] as int?) ?? 0;
-  }
-
-  /// Supprime toutes les lignes pour un bloc (utile si on annule un challenge).
-  Future<void> deleteByBlock(int blockId) async {
-    final db = await _db.database;
-    await db.delete(
-      'challenge_verse_reads',
-      where: 'block_id = ?',
-      whereArgs: [blockId],
-    );
-  }
-
   /// Supprime toutes les lignes (reset du cycle).
   Future<void> resetAll() async {
     final db = await _db.database;
