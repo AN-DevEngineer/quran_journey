@@ -10,6 +10,7 @@ import 'package:quran_journey/providers/progress_provider.dart';
 import 'package:quran_journey/providers/settings_provider.dart';
 import 'package:quran_journey/utils/notification_service.dart';
 import 'package:quran_journey/utils/notification_worker.dart';
+import 'package:quran_journey/widgets/resume_observer.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workmanager/workmanager.dart';
 
@@ -71,19 +72,28 @@ class QuranJourneyApp extends ConsumerStatefulWidget {
 
 class _QuranJourneyAppState extends ConsumerState<QuranJourneyApp> {
   @override
-  Widget build(BuildContext context) {
-    final ref = this.ref;
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
+  void initState() {
+    super.initState();
+    // Une seule fois au démarrage (et non plus à chaque construction de l'app).
+    // La validité du streak est vérifiée au chargement de la progression.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
       final prefs = ref.read(sharedPrefsProvider);
       ref.read(settingsProvider.notifier).init(prefs);
-      await ref.read(progressProvider.notifier).checkStreakIntegrity();
+      ref.read(progressProvider);
     });
+  }
 
-    return MaterialApp.router(
-      debugShowCheckedModeBanner: false,
-      title: 'QuranJourney',
-      theme: AppTheme.theme,
-      routerConfig: appRouter,
+  @override
+  Widget build(BuildContext context) {
+    // ResumeObserver rafraîchit ce qui dépend du jour et de l'heure quand l'app
+    // revient au premier plan.
+    return ResumeObserver(
+      child: MaterialApp.router(
+        debugShowCheckedModeBanner: false,
+        title: 'QuranJourney',
+        theme: AppTheme.theme,
+        routerConfig: appRouter,
+      ),
     );
   }
 }

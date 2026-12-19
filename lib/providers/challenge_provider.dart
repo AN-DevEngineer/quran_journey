@@ -21,6 +21,13 @@ class ChallengeState {
   });
 }
 
+/// Faut-il programmer la création automatique du challenge ?
+/// Oui à partir de 8h, si ce n'est pas déjà fait pour le jour de [now].
+bool shouldScheduleAutoChallenge(DateTime now, String? scheduledDay) {
+  if (now.hour < 8) return false;
+  return scheduledDay != now.toIso8601String().substring(0, 10);
+}
+
 final challengeProvider =
     AsyncNotifierProvider<ChallengeNotifier, ChallengeState>(ChallengeNotifier.new);
 
@@ -29,8 +36,9 @@ class ChallengeNotifier extends AsyncNotifier<ChallengeState> {
   late AggregateRepository _aggRepo;
   late AppStateRepository _stateRepo;
 
-  /// Empêche de programmer plusieurs fois la création auto dans la même vie du notifier.
-  bool _autoCreateScheduled = false;
+  /// Jour pour lequel la création auto a déjà été programmée (une fois par jour,
+  /// et non plus une fois par lancement de l'app).
+  String? _autoScheduledDay;
 
   @override
   Future<ChallengeState> build() async {
@@ -77,10 +85,12 @@ class ChallengeNotifier extends AsyncNotifier<ChallengeState> {
   }
 
   /// Programme la création automatique d'un challenge après un délai.
-  /// Ne s'exécute qu'une seule fois par vie du notifier.
+  /// Une fois par jour, et seulement à partir de 8h : avant, on réessaiera au
+  /// prochain rafraîchissement.
   void _scheduleAutoCreate() {
-    if (_autoCreateScheduled) return;
-    _autoCreateScheduled = true;
+    final now = DateTime.now();
+    if (!shouldScheduleAutoChallenge(now, _autoScheduledDay)) return;
+    _autoScheduledDay = now.toIso8601String().substring(0, 10);
     Future.delayed(const Duration(seconds: 5), () async {
       final created = await _maybeAutoCreateChallenge();
       if (created) {

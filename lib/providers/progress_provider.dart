@@ -75,6 +75,12 @@ class ProgressNotifier extends AsyncNotifier<ProgressState> {
 
   String _today() => DateTime.now().toIso8601String().substring(0, 10);
 
+  /// Recharge l'état (streak, lecture du jour, 7 derniers jours) sans passer par
+  /// un état de chargement : utilisé au changement de jour.
+  Future<void> refresh() async {
+    state = AsyncData(await _load());
+  }
+
   Future<ProgressState> _load() async {
     // D'abord vérifier que le streak est toujours valide (un jour manqué le
     // remet à zéro), puis le lire : sinon l'ancienne valeur serait affichée
