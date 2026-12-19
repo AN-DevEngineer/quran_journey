@@ -21,7 +21,10 @@ class GoalNotification {
   final String body;
 
   /// Clé à passer à `shouldSend` pour ne l'envoyer qu'une fois par jour.
-  /// Le marqueur est enregistré sous « <sentKey>_sent_AAAA-MM-JJ ».
+  /// info • Angle brackets will be interpreted as HTML. Try using backticks around the content with angle brackets, or
+         /// try replacing `<` with `&lt;` and `>` with `&gt;` • lib/utils/goal_notification_planner.dart:24:41 •
+         /// unintended_html_in_doc_comment
+  /// Le marqueur est enregistré sous « &lt;sentKey&gt;_sent_AAAA-MM-JJ ».
   final String sentKey;
 
   const GoalNotification({
