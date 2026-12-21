@@ -1,4 +1,5 @@
 import 'package:quran_journey/database/database_helper.dart';
+import 'package:quran_journey/models/read_verse.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 class ReadingLogRepository {
@@ -49,6 +50,23 @@ class ReadingLogRepository {
       counts.add((result.first['cnt'] as int?) ?? 0);
     }
     return counts;
+  }
+
+  /// Les versets lus entre deux dates (bornes comprises), du plus ancien au plus
+  /// récent. Un verset lu plusieurs fois le même jour n'apparaît qu'une fois.
+  Future<List<ReadVerse>> getReadVersesBetween(String fromDate, String toDate) async {
+    final db = await _db.database;
+    final rows = await db.query(
+      'reading_log',
+      columns: ['date', 'surah', 'verse'],
+      where: 'date >= ? AND date <= ?',
+      whereArgs: [fromDate, toDate],
+      orderBy: 'date, surah, verse',
+    );
+    return [
+      for (final r in rows)
+        ReadVerse(r['date'] as String, r['surah'] as int, r['verse'] as int),
+    ];
   }
 
   Future<void> resetAll() async {

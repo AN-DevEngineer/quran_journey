@@ -5,6 +5,8 @@ import 'package:quran_journey/database/repositories/challenge_repository.dart';
 import 'package:quran_journey/database/repositories/challenge_block_repository.dart';
 import 'package:quran_journey/database/repositories/challenge_verse_read_repository.dart';
 import 'package:quran_journey/database/repositories/reading_log_repository.dart';
+import 'package:quran_journey/utils/challenge_planner.dart';
+import 'package:quran_journey/utils/reading_average.dart';
 
 class ActiveChallenge {
   final int? blockId; // id dans challenge_blocks
@@ -91,6 +93,22 @@ class ChallengeService {
   }
 
   // ─── Calcul de la moyenne de lecture ────────────────────────────
+
+  /// Moyenne de lecture en CARACTÈRES par jour, sur les 7 jours qui précèdent
+  /// aujourd'hui (aujourd'hui exclu). [surahs] donne les caractères de chaque
+  /// verset ; [now] permet de simuler la date dans les tests.
+  ///
+  /// Pas encore utilisée pour choisir les challenges : le branchement se fait à
+  /// l'étape suivante. Elle remplacera _averageLastWeek (en versets).
+  Future<double> averageCharsLastWeek(Map<int, ChallengeSurah> surahs,
+      {DateTime? now}) async {
+    final today = (now ?? DateTime.now()).toIso8601String().substring(0, 10);
+    final dates = ReadingAverage.windowDates(today);
+    final reads = await ReadingLogRepository()
+        .getReadVersesBetween(dates.first, dates.last);
+    return ReadingAverage.charsPerDay(
+        reads: reads, surahs: surahs, today: today);
+  }
 
   Future<int> _averageLastWeek() async {
     final readingLogRepo = ReadingLogRepository();
