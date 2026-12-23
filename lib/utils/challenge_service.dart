@@ -5,6 +5,7 @@ import 'package:quran_journey/database/repositories/challenge_repository.dart';
 import 'package:quran_journey/database/repositories/challenge_block_repository.dart';
 import 'package:quran_journey/database/repositories/challenge_verse_read_repository.dart';
 import 'package:quran_journey/database/repositories/reading_log_repository.dart';
+import 'package:quran_journey/utils/challenge_catalog.dart';
 import 'package:quran_journey/utils/challenge_planner.dart';
 import 'package:quran_journey/utils/reading_average.dart';
 
@@ -63,7 +64,7 @@ class ChallengeService {
     await _loadSurahOrder();
   }
 
-  String _today() => DateTime.now().toIso8601String().substring(0, 10);
+  String _today() => clock().toIso8601String().substring(0, 10);
 
   // ─── Gestion du bloc actif ──────────────────────────────────────
 
@@ -72,6 +73,9 @@ class ChallengeService {
     final v = await _state.getInt('ch_active');
     return v == 0 ? null : v;
   }
+
+  /// L'horloge du service. Les tests la remplacent pour simuler les jours.
+  static DateTime Function() clock = DateTime.now;
 
   Future<void> _setActive(int? blockId) =>
       _state.setInt('ch_active', blockId ?? 0);
@@ -86,10 +90,17 @@ class ChallengeService {
     await _state.setInt('ch_count_$today', c + 1);
   }
 
-  /// Compteur de blocs déjà proposés (au moins une fois).
-  Future<int> get proposedCount async {
-    final proposed = await _blockRepo.getProposedBlocksSet();
-    return proposed.length;
+  /// Nombre de sourates entièrement proposées dans le cycle en cours (sur 114).
+  Future<int> proposedSurahCount(ChallengeCatalog catalog) async {
+    final blocks = await _blockRepo.getProposedBlocks();
+    final ranges = [
+      for (final b in blocks) ChallengeRange(b.surah, b.startVerse, b.endVerse),
+    ];
+    var count = 0;
+    for (final surah in catalog.surahs.values) {
+      if (ChallengePlanner.firstUncovered(surah, ranges) > surah.verses) count++;
+    }
+    return count;
   }
 
   // ─── Calcul de la moyenne de lecture ────────────────────────────
@@ -98,11 +109,9 @@ class ChallengeService {
   /// aujourd'hui (aujourd'hui exclu). [surahs] donne les caractères de chaque
   /// verset ; [now] permet de simuler la date dans les tests.
   ///
-  /// Pas encore utilisée pour choisir les challenges : le branchement se fait à
-  /// l'étape suivante. Elle remplacera _averageLastWeek (en versets).
   Future<double> averageCharsLastWeek(Map<int, ChallengeSurah> surahs,
       {DateTime? now}) async {
-    final today = (now ?? DateTime.now()).toIso8601String().substring(0, 10);
+    final today = (now ?? clock()).toIso8601String().substring(0, 10);
     final dates = ReadingAverage.windowDates(today);
     final reads = await ReadingLogRepository()
         .getReadVersesBetween(dates.first, dates.last);
@@ -110,98 +119,78 @@ class ChallengeService {
         reads: reads, surahs: surahs, today: today);
   }
 
-  Future<int> _averageLastWeek() async {
-    final readingLogRepo = ReadingLogRepository();
-    final counts = await readingLogRepo.getLast7DaysCounts();
-    final total = counts.skip(1).take(6).fold(0, (s, c) => s + c);
-    return (total / 6).round();
-  }
+  // ─── Choix du prochain challenge (voir challenge_planner.dart) ────
 
-  // ─── Découpage en blocs ──────────────────────────────────────────
-
-  List<int> _decoupageBlocs(int totalVersets, int moyenneLecture) {
-    if (totalVersets <= 0) return [1];
-    int tailleCible = moyenneLecture.clamp(10, 60);
-    if (totalVersets <= (tailleCible * 1.5).round()) {
-      return [totalVersets];
-    }
-    int k = (totalVersets / tailleCible).ceil();
-    while (k > 1 && totalVersets / k < 10) {
-      k--;
-    }
-    int base = totalVersets ~/ k;
-    int reste = totalVersets % k;
-    List<int> blocs = [];
-    for (int i = 0; i < k; i++) {
-      blocs.add(i < reste ? base + 1 : base);
-    }
-    return blocs;
-  }
-
-  // ─── Sélection du prochain bloc ─────────────────────────────────
-
-  /// Retourne le prochain bloc à proposer (surah, start, end) ou null si tout est terminé.
-  /// On ne regarde plus verse_progress : on consulte uniquement challenge_blocks.
-  Future<Map<String, dynamic>?> _selectNext(
-      List<Map<String, dynamic>> allSurahs) async {
+  Future<List<ChallengeSurah>> _ordered(ChallengeCatalog catalog) async {
     await _loadSurahOrder();
+    return catalog.ordered(_surahOrder);
+  }
 
-    // Récupérer tous les blocs déjà proposés (clé "surah_start_end")
-    final proposedSet = await _blockRepo.getProposedBlocksSet();
+  /// Budget du jour en caractères : la moyenne de lecture des 7 jours
+  /// précédents, bornée entre les 5 premières sourates et 15 000.
+  Future<int> dailyBudget(ChallengeCatalog catalog) async {
+    final ordered = await _ordered(catalog);
+    final average = await averageCharsLastWeek(catalog.surahs);
+    return ChallengePlanner.budgetFor(
+      averageChars: average,
+      minBudget: ChallengePlanner.minBudget(ordered),
+    );
+  }
 
-    // Calculer la moyenne une seule fois (elle ne change pas pendant la boucle)
-    final avg = await _averageLastWeek();
-
-    // Parcourir les sourates dans l'ordre de longueur
-    for (int n in _surahOrder) {
-      final surahData = allSurahs.firstWhere(
-        (s) => s['surah'] == n,
-        orElse: () => throw Exception('Sourate $n introuvable'),
-      );
-      final totalVersets = surahData['total_verses'] as int;
-      final name = surahData['name'] as String;
-
-      // Générer les blocs de cette sourate
-      final blocs = _decoupageBlocs(totalVersets, avg);
-      int cumul = 0;
-      for (int size in blocs) {
-        final start = cumul + 1;
-        final end = cumul + size;
-        final key = '${n}_${start}_$end';
-        if (!proposedSet.contains(key)) {
-          return {
-            'surah': n,
-            'name': name,
-            'total_verses': totalVersets,
-            'start': start,
-            'end': end,
-          };
-        }
-        cumul = end;
+  /// Ce que le planificateur propose maintenant : un challenge, ou la raison
+  /// pour laquelle il n'y en a pas.
+  Future<ChallengePlan> _plan(ChallengeCatalog catalog) async {
+    final ordered = await _ordered(catalog);
+    final blocks = await _blockRepo.getProposedBlocks();
+    final today = _today();
+    var usedToday = 0;
+    for (final b in blocks) {
+      if (b.proposedDate == today) {
+        usedToday += catalog.charsOf(b.surah, b.startVerse, b.endVerse);
       }
     }
+    return ChallengePlanner.next(
+      ordered: ordered,
+      proposed: [
+        for (final b in blocks) ChallengeRange(b.surah, b.startVerse, b.endVerse),
+      ],
+      budget: await dailyBudget(catalog),
+      usedToday: usedToday,
+      countToday: await todayCount,
+    );
+  }
 
-    // Tous les blocs ont été proposés → reset du cycle
-    await _resetCycle();
-    return null;
+  /// Peut-on créer un challenge maintenant ? Oui tant que la limite de 5 et le
+  /// budget du jour le permettent. La fin de cycle compte comme « oui » : la
+  /// création remet alors le cycle à zéro.
+  Future<bool> canCreateMore(ChallengeCatalog catalog) async {
+    final plan = await _plan(catalog);
+    return plan.challenge != null || plan.stop == ChallengeStop.cycleCompleted;
   }
 
   // ─── Création d'un challenge ────────────────────────────────────
 
   Future<ActiveChallenge?> createChallenge(
-      {required List<Map<String, dynamic>> allSurahs}) async {
+      {required ChallengeCatalog catalog}) async {
     await _loadSurahOrder();
     if (!await canDoMoreToday) return null;
-    if (allSurahs.isEmpty) return null;
+    if (catalog.surahs.isEmpty) return null;
 
-    final bloc = await _selectNext(allSurahs);
-    if (bloc == null) return null;
+    final plan = await _plan(catalog);
+    if (plan.stop == ChallengeStop.cycleCompleted) {
+      // Toutes les sourates ont été proposées : nouveau cycle. Le prochain
+      // appel proposera le premier challenge (comme auparavant).
+      await _resetCycle();
+      return null;
+    }
+    final next = plan.challenge;
+    if (next == null) return null; // budget ou limite du jour atteints
 
-    final n = bloc['surah'] as int;
-    final start = bloc['start'] as int;
-    final end = bloc['end'] as int;
-    final totalVerses = bloc['total_verses'] as int;
-    final name = bloc['name'] as String;
+    final n = next.surah;
+    final start = next.startVerse;
+    final end = next.endVerse;
+    final totalVerses = catalog.versesOf(n);
+    final name = catalog.nameOf(n);
 
     // Insérer le bloc dans challenge_blocks
     final blockId = await _blockRepo.insertBlock(n, start, end, _today());
@@ -223,19 +212,17 @@ class ChallengeService {
 
   // ─── Récupération du challenge actif ────────────────────────────
 
-  Future<ActiveChallenge?> getActiveChallenge(
-      List<Map<String, dynamic>> allSurahs) async {
+  Future<ActiveChallenge?> getActiveChallenge(ChallengeCatalog catalog) async {
     final blockId = await activeBlockId;
     if (blockId == null) return null;
     try {
       final block = await _blockRepo.getById(blockId);
-      if (block == null) {
+      if (block == null || !catalog.surahs.containsKey(block.surah)) {
         await _setActive(null);
         return null;
       }
-      final s = allSurahs.firstWhere((s) => s['surah'] == block.surah);
-      final totalVerses = s['total_verses'] as int;
-      final name = s['name'] as String;
+      final totalVerses = catalog.versesOf(block.surah);
+      final name = catalog.nameOf(block.surah);
 
       return ActiveChallenge(
         blockId: blockId,
@@ -344,7 +331,7 @@ class ChallengeService {
     await _setActive(null);
     await _challengeRepo.resetAll();
     for (int i = 0; i < 30; i++) {
-      final day = DateTime.now().subtract(Duration(days: i));
+      final day = clock().subtract(Duration(days: i));
       await _state.remove('ch_count_${day.toIso8601String().substring(0, 10)}');
     }
   }
@@ -356,35 +343,28 @@ class ChallengeService {
     return List.from(_surahOrder);
   }
 
-  /// Retourne le statut d'une sourate : combien de blocs proposés / complétés.
+  /// Statut d'une sourate, en versets proposés et terminés.
   Future<Map<String, dynamic>> getSurahStatus(int surahNumber,
-      {required List<Map<String, dynamic>> allSurahs}) async {
-    final proposedSet = await _blockRepo.getProposedBlocksSet();
-    final completedSet = await _blockRepo.getCompletedBlocksSet();
-
-    final surahData = allSurahs.firstWhere((s) => s['surah'] == surahNumber);
-    final totalVersets = surahData['total_verses'] as int;
-    final avg = await _averageLastWeek();
-    final blocs = _decoupageBlocs(totalVersets, avg);
-
-    int proposed = 0;
-    int completed = 0;
-    int cumul = 0;
-    for (int size in blocs) {
-      final start = cumul + 1;
-      final end = cumul + size;
-      final key = '${surahNumber}_${start}_$end';
-      if (proposedSet.contains(key)) proposed++;
-      if (completedSet.contains(key)) completed++;
-      cumul = end;
-    }
+      {required ChallengeCatalog catalog}) async {
+    final surah = catalog.surahs[surahNumber]!;
+    final blocks = (await _blockRepo.getProposedBlocks())
+        .where((b) => b.surah == surahNumber)
+        .toList();
+    final completed = blocks.where((b) => b.completed).toList();
+    final covered = ChallengePlanner.coveredVerses(surah,
+        [for (final b in blocks) ChallengeRange(b.surah, b.startVerse, b.endVerse)]);
+    final done = ChallengePlanner.coveredVerses(surah, [
+      for (final b in completed) ChallengeRange(b.surah, b.startVerse, b.endVerse),
+    ]);
 
     return {
-      'proposed': proposed > 0,
-      'done': completed == blocs.length && blocs.isNotEmpty,
-      'proposedCount': proposed,
-      'completedCount': completed,
-      'totalBlocks': blocs.length,
+      'proposed': covered > 0,
+      'done': surah.verses > 0 && done == surah.verses,
+      'coveredVerses': covered,
+      'completedVerses': done,
+      'totalVerses': surah.verses,
+      'proposedCount': blocks.length,
+      'completedCount': completed.length,
     };
   }
 }

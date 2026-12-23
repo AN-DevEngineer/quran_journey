@@ -90,30 +90,14 @@ class ChallengeBlockRepository {
     return count >= expected;
   }
 
-  /// Set des blocs déjà proposés (clé "surah_start_end").
-  Future<Set<String>> getProposedBlocksSet() async {
+  /// Les blocs déjà proposés dans le cycle en cours.
+  Future<List<ChallengeBlock>> getProposedBlocks() async {
     final db = await _db.database;
     final rows = await db.query(
       'challenge_blocks',
-      columns: ['surah', 'start_verse', 'end_verse'],
       where: 'proposed_date IS NOT NULL',
     );
-    return rows
-        .map((r) => '${r['surah']}_${r['start_verse']}_${r['end_verse']}')
-        .toSet();
-  }
-
-  /// Set des blocs complétés (clé "surah_start_end").
-  Future<Set<String>> getCompletedBlocksSet() async {
-    final db = await _db.database;
-    final rows = await db.query(
-      'challenge_blocks',
-      columns: ['surah', 'start_verse', 'end_verse'],
-      where: 'completed = 1',
-    );
-    return rows
-        .map((r) => '${r['surah']}_${r['start_verse']}_${r['end_verse']}')
-        .toSet();
+    return rows.map(ChallengeBlock.fromMap).toList();
   }
 
   /// Récupère un bloc par son id.

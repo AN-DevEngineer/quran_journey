@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quran_journey/database/repositories/aggregate_repository.dart';
 import 'package:quran_journey/database/repositories/app_state_repository.dart';
 import 'package:quran_journey/providers/progress_provider.dart';
+import 'package:quran_journey/utils/challenge_catalog.dart';
 import 'package:quran_journey/utils/challenge_service.dart';
 import 'package:quran_journey/providers/quran_provider.dart';
 
@@ -9,8 +10,11 @@ class ChallengeState {
   final ActiveChallenge? activeChallenge;
   final int todayCount;      // challenges créés aujourd'hui
   final int todayCompleted;  // challenges complétés aujourd'hui
-  final int proposedCount;
+  final int proposedCount; // sourates entièrement proposées dans le cycle
   final bool isCompleted;
+
+  /// Peut-on créer un challenge maintenant (limite de 5 et budget du jour) ?
+  final bool canCreate;
 
   const ChallengeState({
     this.activeChallenge,
@@ -18,6 +22,7 @@ class ChallengeState {
     this.todayCompleted = 0,
     this.proposedCount = 0,
     this.isCompleted = false,
+    this.canCreate = true,
   });
 }
 
@@ -50,16 +55,9 @@ class ChallengeNotifier extends AsyncNotifier<ChallengeState> {
     return _buildState();
   }
 
-  Future<List<Map<String, dynamic>>> _allSurahs() async {
-    final surahs = await ref.read(quranProvider.future);
-    return surahs
-        .map((s) => {
-              'surah': s.surah,
-              'name': s.name,
-              'total_verses': s.totalVerses,
-            })
-        .toList();
-  }
+  /// Les sourates (caractères de chaque verset) pour choisir les challenges.
+  Future<ChallengeCatalog> _catalog() async =>
+      ChallengeCatalog.fromSurahs(await ref.read(quranProvider.future));
 
   /// Tente de créer automatiquement un challenge si les conditions sont remplies.
   /// Retourne true si un challenge a été créé.
@@ -76,10 +74,11 @@ class ChallengeNotifier extends AsyncNotifier<ChallengeState> {
     final active = await _service.activeBlockId;
     if (active != null) return false;
 
-    final canCreate = await _service.canDoMoreToday;
+    // Limite de 5 par jour ET budget du jour.
+    final canCreate = await _service.canCreateMore(await _catalog());
     if (!canCreate) return false;
 
-    await _service.createChallenge(allSurahs: await _allSurahs());
+    await _service.createChallenge(catalog: await _catalog());
     await _stateRepo.set(autoKey, '1');
     return true;
   }
@@ -105,7 +104,7 @@ class ChallengeNotifier extends AsyncNotifier<ChallengeState> {
     if (expired != null) await _service.resumeExpiredChallenge(expired);
 
     // Récupérer le challenge actif
-    var active = await _service.getActiveChallenge(await _allSurahs());
+    var active = await _service.getActiveChallenge(await _catalog());
     bool isCompleted = false;
 
     if (active != null && active.blockId != null) {
@@ -120,12 +119,14 @@ class ChallengeNotifier extends AsyncNotifier<ChallengeState> {
     final agg = await _aggRepo.getDay(today);
     final todayCompleted = agg?.challengesCompleted ?? 0;
 
+    final catalog = await _catalog();
     final result = ChallengeState(
       activeChallenge: active,
       todayCount: await _service.todayCount,
       todayCompleted: todayCompleted,
-      proposedCount: await _service.proposedCount,
+      proposedCount: await _service.proposedSurahCount(catalog),
       isCompleted: isCompleted,
+      canCreate: await _service.canCreateMore(catalog),
     );
 
     // Programme la création auto après un délai (n'a pas d'effet immédiat sur l'UI)
@@ -135,13 +136,13 @@ class ChallengeNotifier extends AsyncNotifier<ChallengeState> {
   }
 
   Future<void> createChallenge() async {
-    await _service.createChallenge(allSurahs: await _allSurahs());
+    await _service.createChallenge(catalog: await _catalog());
     state = AsyncData(await _buildState());
   }
 
   Future<void> markCompleted(int surahNumber, int totalVerses,
       {int? durationSeconds}) async {
-    final active = await _service.getActiveChallenge(await _allSurahs());
+    final active = await _service.getActiveChallenge(await _catalog());
     if (active != null &&
         active.blockId != null &&
         await _service.isBlockCompleted(

@@ -154,6 +154,19 @@ class ChallengePlanner {
     return surah.verses + 1;
   }
 
+  /// Nombre de versets de [surah] couverts par au moins une des [ranges].
+  static int coveredVerses(
+      ChallengeSurah surah, Iterable<ChallengeRange> ranges) {
+    final covered = <int>{};
+    for (final r in ranges) {
+      if (r.surah != surah.number) continue;
+      for (var v = math.max(1, r.start); v <= math.min(r.end, surah.verses); v++) {
+        covered.add(v);
+      }
+    }
+    return covered.length;
+  }
+
   /// Choisit le prochain challenge de la journée.
   ///
   /// - [ordered] : les sourates dans l'ordre de proposition.

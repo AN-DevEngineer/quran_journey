@@ -71,8 +71,8 @@ class ChallengePage extends ConsumerWidget {
                       }
                     },
                   )
-                else if (state.todayCompleted >= 5)
-                  _MaxCard()
+                else if (state.todayCompleted >= 5 || !state.canCreate)
+                  _MaxCard(completed: state.todayCompleted)
                 else
                   _NewCard(
                     onCreate: () async {
@@ -92,7 +92,8 @@ class ChallengePage extends ConsumerWidget {
     await ref.read(challengeProvider.notifier).closeActive();
     if (!context.mounted) return;
 
-    final canMore = ref.read(challengeProvider).value?.todayCount ?? 0;
+    // Limite de 5 par jour et budget du jour.
+    final canMore = ref.read(challengeProvider).value?.canCreate ?? false;
 
     final wantMore = await showDialog<bool>(
       context: context,
@@ -117,14 +118,14 @@ class ChallengePage extends ConsumerWidget {
                 color: const Color(0xFFE8DCC8))),
             const SizedBox(height: 8),
             Text(
-              canMore < 5
+              canMore
                   ? 'Partant pour le prochain challenge ?'
-                  : 'Vous avez atteint les 5 challenges du jour. À demain !',
+                  : 'Les challenges du jour sont terminés. À demain !',
               textAlign: TextAlign.center,
               style: TextStyle(fontFamily: 'Nunito',
                 fontSize: 13, color: const Color(0xFF8A9BAD), height: 1.5)),
             const SizedBox(height: 24),
-            if (canMore < 5)
+            if (canMore)
               Row(children: [
                 Expanded(child: OutlinedButton(
                   onPressed: () {
@@ -355,6 +356,10 @@ class _NewCard extends ConsumerWidget {
 }
 
 class _MaxCard extends StatelessWidget {
+  /// Challenges terminés aujourd'hui (5 = limite ; moins = budget du jour atteint).
+  final int completed;
+  const _MaxCard({required this.completed});
+
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -367,7 +372,9 @@ class _MaxCard extends StatelessWidget {
         const Icon(Icons.emoji_events_rounded,
           color: Color(0xFF3A9E8E), size: 40),
         const SizedBox(height: 14),
-        Text('5 challenges accomplis !',
+        Text(completed >= 5
+            ? '5 challenges accomplis !'
+            : 'Les challenges du jour sont terminés',
           style: TextStyle(fontFamily: 'CormorantGaramond',fontSize: 22,
             fontWeight: FontWeight.w700, color: const Color(0xFFE8DCC8))),
         const SizedBox(height: 6),

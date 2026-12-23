@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quran_journey/providers/quran_provider.dart';
+import 'package:quran_journey/utils/challenge_catalog.dart';
 import 'package:quran_journey/utils/challenge_service.dart';
 
 class SurahOrderPage extends ConsumerStatefulWidget {
@@ -77,8 +78,8 @@ class _SurahOrderPageState extends ConsumerState<SurahOrderPage> {
                   final name = item['name'] as String;
                   final proposed = item['proposed'] as bool;
                   final done = item['done'] as bool;
-                  final proposedCount = item['proposedCount'] as int;
-                  final totalBlocks = item['totalBlocks'] as int;
+                  final coveredVerses = item['coveredVerses'] as int;
+                  final totalVerses = item['totalVerses'] as int;
 
                   return Container(
                     margin: const EdgeInsets.only(bottom: 8),
@@ -153,7 +154,7 @@ class _SurahOrderPageState extends ConsumerState<SurahOrderPage> {
                               color: Color(0xFF3A9E8E), size: 20)
                         else if (proposed)
                           Text(
-                            '$proposedCount / $totalBlocks blocs',
+                            '$coveredVerses / $totalVerses versets',
                             style: const TextStyle(
                               fontFamily: 'Nunito',
                               fontSize: 11,
@@ -184,26 +185,19 @@ class _SurahOrderPageState extends ConsumerState<SurahOrderPage> {
 
   Future<List<Map<String, dynamic>>> _loadSurahData(List<int> order) async {
     final quran = await ref.read(quranProvider.future);
-    final allSurahs = quran
-        .map((s) => {
-              'surah': s.surah,
-              'name': s.name,
-              'total_verses': s.totalVerses,
-            })
-        .toList();
+    final catalog = ChallengeCatalog.fromSurahs(quran);
 
     final List<Map<String, dynamic>> result = [];
     for (int n in order) {
       final surah = quran.firstWhere((s) => s.surah == n);
-      final status = await _service.getSurahStatus(n, allSurahs: allSurahs);
+      final status = await _service.getSurahStatus(n, catalog: catalog);
       result.add({
         'surah': n,
         'name': surah.name,
         'proposed': status['proposed'] as bool,
         'done': status['done'] as bool,
-        'proposedCount': status['proposedCount'] as int,
-        'completedCount': status['completedCount'] as int,
-        'totalBlocks': status['totalBlocks'] as int,
+        'coveredVerses': status['coveredVerses'] as int,
+        'totalVerses': status['totalVerses'] as int,
       });
     }
     return result;
