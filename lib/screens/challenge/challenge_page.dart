@@ -198,7 +198,7 @@ class _CycleCard extends StatelessWidget {
         border: Border.all(color: const Color(0xFF243D56))),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          Text('Progression des challenges',
+          Text('Sourates proposées',
             style: TextStyle(fontFamily: 'Nunito',fontSize: 13,
               fontWeight: FontWeight.w600, color: const Color(0xFF8A9BAD))),
           Text('${state.proposedCount} / 114',
@@ -217,7 +217,13 @@ class _CycleCard extends StatelessWidget {
           style: TextStyle(fontFamily: 'Nunito',
             fontSize: 11, color: const Color(0xFFD4A84B))),
         const SizedBox(height: 2),
-        Text("Aujourd'hui : ${state.todayCompleted} / 5",
+        Text(
+          // La journée peut finir avant 5 challenges (budget de lecture).
+          !state.canCreate &&
+                  state.activeChallenge == null &&
+                  state.todayCompleted < 5
+              ? "Aujourd'hui : ${state.todayCompleted} (journée terminée)"
+              : "Aujourd'hui : ${state.todayCompleted} / 5",
           style: TextStyle(fontFamily: 'Nunito',
             fontSize: 11, color: const Color(0xFF8A9BAD))),
       ]),
@@ -308,13 +314,12 @@ class _NewCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final yesterday = DateTime.now()
-        .subtract(const Duration(days: 1))
-        .toIso8601String()
-        .substring(0, 10);
-    final versetsHier = ref.watch(progressProvider).value?.last7Days
-        .where((d) => d.date == yesterday)
-        .fold(0, (_, d) => d.versesRead) ?? 0;
+    // La taille des challenges suit la lecture des jours précédents
+    // (aujourd'hui exclu).
+    final today = DateTime.now().toIso8601String().substring(0, 10);
+    final hasRecentReading = ref.watch(progressProvider).value?.last7Days
+            .any((d) => d.date != today && d.versesRead > 0) ??
+        false;
     return Container(
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
@@ -330,8 +335,8 @@ class _NewCard extends ConsumerWidget {
             fontWeight: FontWeight.w700, color: const Color(0xFFE8DCC8))),
         const SizedBox(height: 6),
         Text(
-          versetsHier > 0
-              ? 'Hier vous avez lu $versetsHier versets. Challenge calibré.'
+          hasRecentReading
+              ? 'Calibré sur votre lecture des 7 derniers jours.'
               : 'On commence par les sourates courtes.',
           textAlign: TextAlign.center,
           style: TextStyle(fontFamily: 'Nunito',fontSize: 13,
